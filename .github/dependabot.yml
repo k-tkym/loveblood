@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # actions-lock でSHA固定したアクションの更新PRを出す
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  # 現状依存ゼロだが、将来依存が増えたときのために
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
