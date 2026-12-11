@@ -103,14 +103,14 @@ func mockServer(t *testing.T, failRecords bool) *httptest.Server {
 				`<input type="password" name="Login:j_id78:j_id82" /></form>`)
 			return
 		}
-		r.ParseForm()
+		_ = r.ParseForm()
 		if r.PostForm.Get("Login:j_id78:j_id82") != "correct-password" {
 			fmt.Fprint(w, "login again")
 			return
 		}
 		fmt.Fprintf(w, `<script>handleRedirect('http://%s/frontdoor.jsp');</script>`, r.Host)
 	})
-	mux.HandleFunc("/frontdoor.jsp", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/frontdoor.jsp", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprint(w, "ok")
 	})
 	mux.HandleFunc("/RecordLogin", func(w http.ResponseWriter, r *http.Request) {
@@ -120,7 +120,7 @@ func mockServer(t *testing.T, failRecords bool) *httptest.Server {
 			fmt.Fprint(w, form)
 			return
 		}
-		r.ParseForm()
+		_ = r.ParseForm()
 		if r.PostForm.Get("RecordLogin:RecordLoginForm:kenketsuPassword") != "1234" {
 			fmt.Fprint(w, form)
 			return

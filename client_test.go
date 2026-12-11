@@ -56,7 +56,7 @@ func (m *mockSite) handler() http.Handler {
 			fmt.Fprint(w, loginPage)
 			return
 		}
-		r.ParseForm()
+		_ = r.ParseForm()
 		m.loginPosts = append(m.loginPosts, r.PostForm)
 		if r.PostForm.Get("Login:j_id78:j_id82") != "correct-password" {
 			fmt.Fprint(w, loginPage) // re-rendered, no redirect
@@ -64,7 +64,7 @@ func (m *mockSite) handler() http.Handler {
 		}
 		fmt.Fprintf(w, `<script>SfdcApp.projectOneNavigator.handleRedirect('http://%s/frontdoor.jsp?sid=x');</script>`, r.Host)
 	})
-	mux.HandleFunc("/frontdoor.jsp", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/frontdoor.jsp", func(w http.ResponseWriter, _ *http.Request) {
 		m.frontDoorVisits++
 		fmt.Fprint(w, "ok")
 	})
@@ -73,7 +73,7 @@ func (m *mockSite) handler() http.Handler {
 			fmt.Fprint(w, recordLoginPage)
 			return
 		}
-		r.ParseForm()
+		_ = r.ParseForm()
 		if r.PostForm.Get("RecordLogin:RecordLoginForm:kenketsuPassword") != "1234" {
 			fmt.Fprint(w, recordLoginPage) // failed: form comes back
 			return

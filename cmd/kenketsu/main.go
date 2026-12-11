@@ -70,7 +70,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer,
 		if err != nil {
 			return fail(err)
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		records, err := readCSV(f)
 		if err != nil {
 			return fail(err)

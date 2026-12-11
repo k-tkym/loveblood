@@ -1,0 +1,29 @@
+version: "2"
+
+linters:
+  enable:
+    - bodyclose # HTTPレスポンスボディの閉じ忘れ
+    - errorlint # errors.Is/As を使うべき箇所の検出
+    - gosec # セキュリティ上の問題
+    - noctx # contextなしのHTTPリクエスト
+    - revive # Goらしい書き方のチェック（golint後継）
+  settings:
+    errcheck:
+      # stderrへの表示やテスト用ハンドラでの書き込み失敗は
+      # 対処のしようがないため除外する
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+
+  exclusions:
+    rules:
+      # テスト用モックサーバは本物のサイトのHTMLを再現するだけ
+      - path: _test\.go
+        linters:
+          - gosec
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

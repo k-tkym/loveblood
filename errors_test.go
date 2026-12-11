@@ -24,7 +24,7 @@ func clientFor(t *testing.T, handler http.Handler) *Client {
 }
 
 func statusHandler(status int, body string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(status)
 		fmt.Fprint(w, body)
 	})
@@ -65,7 +65,7 @@ func TestDoErrors(t *testing.T) {
 	c := NewClient()
 	c.BaseURL = "http://example.invalid"
 
-	c.HTTPClient.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	c.HTTPClient.Transport = roundTripFunc(func(_ *http.Request) (*http.Response, error) {
 		return nil, errors.New("dial boom")
 	})
 	if _, err := c.get(context.Background(), c.BaseURL+"/"); err == nil {
