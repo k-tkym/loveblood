@@ -24,101 +24,115 @@ import (
 	"github.com/k-tkym/loveblood"
 )
 
+// exitFunc is os.Exit, indirected so tests can cover main.
+var exitFunc = os.Exit
+
 func main() {
-	format := flag.String("format", "csv", "output format: csv, json or html")
-	input := flag.String("input", "", "read records from this CSV file instead of logging in")
-	sex := flag.String("sex", "male", "reference ranges for -format html: male or female")
-	flag.Parse()
+	exitFunc(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr, loveblood.NewClient))
+}
+
+// run is main with its dependencies injected, so tests can drive the
+// whole CLI (including the login flow against a mock server) without
+// a subprocess. It returns the process exit code.
+func run(args []string, getenv func(string) string, stdout, stderr io.Writer,
+	newClient func() *loveblood.Client) int {
+	fs := flag.NewFlagSet("kenketsu", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	format := fs.String("format", "csv", "output format: csv, json or html")
+	input := fs.String("input", "", "read records from this CSV file instead of logging in")
+	sex := fs.String("sex", "male", "reference ranges for -format html: male or female")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
 
 	// Validate before any network access: a typo here should not
 	// cost a login and a full scrape.
 	switch *format {
 	case "csv", "json", "html":
 	default:
-		fmt.Fprintf(os.Stderr, "unknown format %q\n", *format)
-		os.Exit(2)
+		fmt.Fprintf(stderr, "unknown format %q\n", *format)
+		return 2
 	}
 	switch *sex {
 	case "male", "female":
 	default:
-		fmt.Fprintf(os.Stderr, "unknown sex %q (male or female)\n", *sex)
-		os.Exit(2)
+		fmt.Fprintf(stderr, "unknown sex %q (male or female)\n", *sex)
+		return 2
+	}
+
+	fail := func(err error) int {
+		fmt.Fprintln(stderr, "kenketsu:", err)
+		return 1
 	}
 
 	if *input != "" {
 		f, err := os.Open(*input)
 		if err != nil {
-			fatal(err)
+			return fail(err)
 		}
 		defer f.Close()
 		records, err := readCSV(f)
 		if err != nil {
-			fatal(err)
+			return fail(err)
 		}
-		output(*format, *sex, records)
-		return
+		if err := output(stdout, *format, *sex, records); err != nil {
+			return fail(err)
+		}
+		return 0
 	}
 
-	code := os.Getenv("KENKETSU_CODE")
-	password := os.Getenv("KENKETSU_PASSWORD")
-	recordPassword := os.Getenv("KENKETSU_RECORD_PASSWORD")
+	code := getenv("KENKETSU_CODE")
+	password := getenv("KENKETSU_PASSWORD")
+	recordPassword := getenv("KENKETSU_RECORD_PASSWORD")
 	if code == "" || password == "" || recordPassword == "" {
-		fmt.Fprintln(os.Stderr, "set KENKETSU_CODE, KENKETSU_PASSWORD and KENKETSU_RECORD_PASSWORD")
-		os.Exit(2)
+		fmt.Fprintln(stderr, "set KENKETSU_CODE, KENKETSU_PASSWORD and KENKETSU_RECORD_PASSWORD")
+		return 2
 	}
 
 	ctx := context.Background()
-	client := loveblood.NewClient()
+	client := newClient()
 	if err := client.Login(ctx, code, password); err != nil {
-		fatal(err)
+		return fail(err)
 	}
 	if err := client.LoginRecord(ctx, recordPassword); err != nil {
-		fatal(err)
+		return fail(err)
 	}
 	records, err := client.Records(ctx)
 	if err != nil {
-		fatal(err)
+		return fail(err)
 	}
-	output(*format, *sex, records)
+	if err := output(stdout, *format, *sex, records); err != nil {
+		return fail(err)
+	}
+	return 0
 }
 
-func output(format, sex string, records []loveblood.Record) {
+func output(stdout io.Writer, format, sex string, records []loveblood.Record) error {
 	switch format {
 	case "json":
-		enc := json.NewEncoder(os.Stdout)
+		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
-		if err := enc.Encode(records); err != nil {
-			fatal(err)
-		}
+		return enc.Encode(records)
 	case "csv":
-		if err := writeCSV(os.Stdout, records); err != nil {
-			fatal(err)
-		}
-	case "html":
-		if err := writeHTML(os.Stdout, records, sex); err != nil {
-			fatal(err)
-		}
+		return writeCSV(stdout, records)
+	default: // "html"; format is validated in run
+		return writeHTML(stdout, records, sex)
 	}
-}
-
-func fatal(err error) {
-	fmt.Fprintln(os.Stderr, "kenketsu:", err)
-	os.Exit(1)
 }
 
 func writeCSV(out io.Writer, records []loveblood.Record) error {
 	w := csv.NewWriter(out)
-	if err := w.Write([]string{
+	// csv.Writer buffers internally and reports write failures via
+	// Flush/Error, not from Write.
+	_ = w.Write([]string{
 		"date", "pressure_max", "pressure_min", "pulse",
 		"alt", "gamma_gtp", "total_protein", "albumin", "ag_ratio",
 		"cholesterol", "glycoalbumin",
 		"red_blood_cell", "hemoglobin", "hematocrit", "mcv", "mch",
 		"mchc", "white_blood_cell", "platelet",
-	}); err != nil {
-		return err
-	}
+	})
 	for _, r := range records {
-		if err := w.Write([]string{
+		_ = w.Write([]string{
 			r.Date,
 			num(r.PressureMax), num(r.PressureMin), num(r.Pulse),
 			num(r.ALT), num(r.GammaGTP), num(r.TotalProtein),
@@ -127,9 +141,7 @@ func writeCSV(out io.Writer, records []loveblood.Record) error {
 			num(r.RedBloodCell), num(r.Hemoglobin), num(r.Hematocrit),
 			num(r.MCV), num(r.MCH), num(r.MCHC),
 			num(r.WhiteBloodCell), num(r.Platelet),
-		}); err != nil {
-			return err
-		}
+		})
 	}
 	w.Flush()
 	return w.Error()
@@ -137,7 +149,9 @@ func writeCSV(out io.Writer, records []loveblood.Record) error {
 
 // readCSV parses the CSV format writeCSV produces, keyed by header name.
 func readCSV(r io.Reader) ([]loveblood.Record, error) {
-	rows, err := csv.NewReader(r).ReadAll()
+	reader := csv.NewReader(r)
+	reader.FieldsPerRecord = -1 // tolerate short rows from hand-edited CSVs
+	rows, err := reader.ReadAll()
 	if err != nil {
 		return nil, err
 	}
@@ -161,9 +175,6 @@ func readCSV(r io.Reader) ([]loveblood.Record, error) {
 	}
 	var records []loveblood.Record
 	for _, row := range rows[1:] {
-		if len(row) == 0 {
-			continue
-		}
 		rec := loveblood.Record{
 			PressureMax:    get(row, "pressure_max"),
 			PressureMin:    get(row, "pressure_min"),

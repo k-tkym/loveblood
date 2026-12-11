@@ -234,10 +234,8 @@ func (c *Client) Records(ctx context.Context) ([]Record, error) {
 	byDate := map[string]Record{}
 	for i := 0; i < len(ids); i += 3 {
 		if i > 0 {
-			select {
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			case <-time.After(500 * time.Millisecond):
+			if err := wait(ctx, 500*time.Millisecond); err != nil {
+				return nil, err
 			}
 		}
 		page, err := c.get(ctx, c.BaseURL+"/recordinspectionresult?id="+url.QueryEscape(ids[i]))
@@ -254,4 +252,16 @@ func (c *Client) Records(ctx context.Context) ([]Record, error) {
 	}
 	sortRecords(records)
 	return records, nil
+}
+
+// wait sleeps for d, aborting early if ctx is cancelled.
+func wait(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	select {
+	case <-ctx.Done():
+		timer.Stop()
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
 }
