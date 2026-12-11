@@ -78,7 +78,14 @@ read -s KENKETSU_RECORD_PASSWORD; export KENKETSU_RECORD_PASSWORD
 
 go run github.com/k-tkym/loveblood/cmd/kenketsu@latest > kenketsu.csv
 go run github.com/k-tkym/loveblood/cmd/kenketsu@latest -format json
+go run github.com/k-tkym/loveblood/cmd/kenketsu@latest -format html > kenketsu.html
 ```
+
+`-format html` は全18項目の推移グラフ（基準値の帯付き）を1枚の
+HTMLファイルとして出す。JavaScriptなし・外部リソースなしの
+自己完結ファイルなので、ブラウザで開くだけでよい。
+過去に書き出したCSVから描く場合はログイン不要で
+`-input kenketsu.csv -format html`。
 
 出力例（CSV）:
 

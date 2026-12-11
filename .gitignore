@@ -1,4 +1,6 @@
 *.csv
 *.json
 .env
-kenketsu
+# built binary and generated chart (root only; cmd/kenketsu is source)
+/kenketsu
+/kenketsu.html
