@@ -11,41 +11,54 @@ import (
 )
 
 // metric describes one charted field. refLo/refHi are the Japanese Red
-// Cross reference range shown on ラブラッド; hasRef is false for blood
-// pressure and pulse, which the site shows without a range.
+// Cross reference range shown on ラブラッド (male); refLoF/refHiF, when
+// non-zero, are the female range for the fields that differ by sex
+// （赤血球数・ヘモグロビン量・ヘマトクリット値）. hasRef is false for
+// blood pressure and pulse, which the site shows without a range.
 type metric struct {
 	label  string
 	unit   string
 	get    func(*loveblood.Record) *float64
 	refLo  float64
 	refHi  float64
+	refLoF float64
+	refHiF float64
 	hasRef bool
 }
 
+// refRange returns the reference range for the given sex
+// ("male" or "female").
+func (m metric) refRange(sex string) (float64, float64) {
+	if sex == "female" && m.refHiF != 0 {
+		return m.refLoF, m.refHiF
+	}
+	return m.refLo, m.refHi
+}
+
 var metrics = []metric{
-	{"血圧（最高）", "mmHg", func(r *loveblood.Record) *float64 { return r.PressureMax }, 0, 0, false},
-	{"血圧（最低）", "mmHg", func(r *loveblood.Record) *float64 { return r.PressureMin }, 0, 0, false},
-	{"脈拍", "bpm", func(r *loveblood.Record) *float64 { return r.Pulse }, 0, 0, false},
-	{"ALT（GPT）", "IU/L", func(r *loveblood.Record) *float64 { return r.ALT }, 5, 45, true},
-	{"γ-GTP", "IU/L", func(r *loveblood.Record) *float64 { return r.GammaGTP }, 10, 50, true},
-	{"総蛋白 TP", "g/dL", func(r *loveblood.Record) *float64 { return r.TotalProtein }, 6.5, 8.2, true},
-	{"アルブミン ALB", "g/dL", func(r *loveblood.Record) *float64 { return r.Albumin }, 3.9, 5.0, true},
-	{"A/G比", "", func(r *loveblood.Record) *float64 { return r.AGRatio }, 1.32, 2.23, true},
-	{"コレステロール CHOL", "mg/dL", func(r *loveblood.Record) *float64 { return r.Cholesterol }, 140, 259, true},
-	{"グリコアルブミン GA", "%", func(r *loveblood.Record) *float64 { return r.Glycoalbumin }, 11.0, 16.0, true},
-	{"赤血球数 RBC", "10⁴/µL", func(r *loveblood.Record) *float64 { return r.RedBloodCell }, 418, 560, true},
-	{"ヘモグロビン量 Hb", "g/dL", func(r *loveblood.Record) *float64 { return r.Hemoglobin }, 12.7, 17.0, true},
-	{"ヘマトクリット値 Ht", "%", func(r *loveblood.Record) *float64 { return r.Hematocrit }, 38.8, 50.0, true},
-	{"平均赤血球容積 MCV", "fL", func(r *loveblood.Record) *float64 { return r.MCV }, 83.6, 98.2, true},
-	{"平均赤血球ヘモグロビン量 MCH", "pg", func(r *loveblood.Record) *float64 { return r.MCH }, 27.5, 33.2, true},
-	{"平均赤血球ヘモグロビン濃度 MCHC", "%", func(r *loveblood.Record) *float64 { return r.MCHC }, 31.7, 35.3, true},
-	{"白血球数 WBC", "10²/µL", func(r *loveblood.Record) *float64 { return r.WhiteBloodCell }, 39, 98, true},
-	{"血小板数 PLT", "10⁴/µL", func(r *loveblood.Record) *float64 { return r.Platelet }, 15.8, 34.8, true},
+	{"血圧（最高）", "mmHg", func(r *loveblood.Record) *float64 { return r.PressureMax }, 0, 0, 0, 0, false},
+	{"血圧（最低）", "mmHg", func(r *loveblood.Record) *float64 { return r.PressureMin }, 0, 0, 0, 0, false},
+	{"脈拍", "bpm", func(r *loveblood.Record) *float64 { return r.Pulse }, 0, 0, 0, 0, false},
+	{"ALT（GPT）", "IU/L", func(r *loveblood.Record) *float64 { return r.ALT }, 5, 45, 0, 0, true},
+	{"γ-GTP", "IU/L", func(r *loveblood.Record) *float64 { return r.GammaGTP }, 10, 50, 0, 0, true},
+	{"総蛋白 TP", "g/dL", func(r *loveblood.Record) *float64 { return r.TotalProtein }, 6.5, 8.2, 0, 0, true},
+	{"アルブミン ALB", "g/dL", func(r *loveblood.Record) *float64 { return r.Albumin }, 3.9, 5.0, 0, 0, true},
+	{"A/G比", "", func(r *loveblood.Record) *float64 { return r.AGRatio }, 1.32, 2.23, 0, 0, true},
+	{"コレステロール CHOL", "mg/dL", func(r *loveblood.Record) *float64 { return r.Cholesterol }, 140, 259, 0, 0, true},
+	{"グリコアルブミン GA", "%", func(r *loveblood.Record) *float64 { return r.Glycoalbumin }, 11.0, 16.0, 0, 0, true},
+	{"赤血球数 RBC", "10⁴/µL", func(r *loveblood.Record) *float64 { return r.RedBloodCell }, 418, 560, 384, 504, true},
+	{"ヘモグロビン量 Hb", "g/dL", func(r *loveblood.Record) *float64 { return r.Hemoglobin }, 12.7, 17.0, 11.0, 14.8, true},
+	{"ヘマトクリット値 Ht", "%", func(r *loveblood.Record) *float64 { return r.Hematocrit }, 38.8, 50.0, 34.6, 44.6, true},
+	{"平均赤血球容積 MCV", "fL", func(r *loveblood.Record) *float64 { return r.MCV }, 83.6, 98.2, 0, 0, true},
+	{"平均赤血球ヘモグロビン量 MCH", "pg", func(r *loveblood.Record) *float64 { return r.MCH }, 27.5, 33.2, 0, 0, true},
+	{"平均赤血球ヘモグロビン濃度 MCHC", "%", func(r *loveblood.Record) *float64 { return r.MCHC }, 31.7, 35.3, 0, 0, true},
+	{"白血球数 WBC", "10²/µL", func(r *loveblood.Record) *float64 { return r.WhiteBloodCell }, 39, 98, 0, 0, true},
+	{"血小板数 PLT", "10⁴/µL", func(r *loveblood.Record) *float64 { return r.Platelet }, 15.8, 34.8, 0, 0, true},
 }
 
 // writeHTML renders a standalone HTML page (inline SVG, no JavaScript,
 // no external resources) with one small-multiple line chart per metric.
-func writeHTML(w io.Writer, records []loveblood.Record) error {
+func writeHTML(w io.Writer, records []loveblood.Record, sex string) error {
 	var b strings.Builder
 	b.WriteString(`<!DOCTYPE html>
 <html lang="ja">
@@ -73,13 +86,13 @@ footer { font-size: 12px; color: #888; margin-top: 16px; }
 	}
 	b.WriteString(`<div class="grid">` + "\n")
 	for _, m := range metrics {
-		b.WriteString(chartCard(m, records))
+		b.WriteString(chartCard(m, records, sex))
 	}
-	b.WriteString(`</div>
-<footer>帯は日本赤十字社の基準値。献血時の検査結果は健康診断の代替にはならない。generated by loveblood</footer>
-</body>
-</html>
-`)
+	sexLabel := "男性"
+	if sex == "female" {
+		sexLabel = "女性"
+	}
+	fmt.Fprintf(&b, "</div>\n<footer>帯は日本赤十字社の基準値（%s基準。赤血球数・ヘモグロビン量・ヘマトクリット値のみ男女で異なる）。献血時の検査結果は健康診断の代替にはならない。generated by loveblood</footer>\n</body>\n</html>\n", sexLabel)
 	_, err := io.WriteString(w, b.String())
 	return err
 }
@@ -90,7 +103,7 @@ const (
 	pad    = 6.0
 )
 
-func chartCard(m metric, records []loveblood.Record) string {
+func chartCard(m metric, records []loveblood.Record, sex string) string {
 	type point struct {
 		i int
 		v float64
@@ -113,10 +126,11 @@ func chartCard(m metric, records []loveblood.Record) string {
 	}
 	latest := pts[len(pts)-1].v
 	meta := fmt.Sprintf("最新 %s %s", trimNum(latest), m.unit)
+	refLo, refHi := m.refRange(sex)
 	if m.hasRef {
-		meta += fmt.Sprintf(" ／ 基準 %s–%s", trimNum(m.refLo), trimNum(m.refHi))
-		lo = math.Min(lo, m.refLo)
-		hi = math.Max(hi, m.refHi)
+		meta += fmt.Sprintf(" ／ 基準 %s–%s", trimNum(refLo), trimNum(refHi))
+		lo = math.Min(lo, refLo)
+		hi = math.Max(hi, refHi)
 	}
 	fmt.Fprintf(&b, `<div class="meta">%s</div>`, html.EscapeString(meta))
 
@@ -141,7 +155,7 @@ func chartCard(m metric, records []loveblood.Record) string {
 		chartW, chartH, html.EscapeString(m.label))
 	if m.hasRef {
 		fmt.Fprintf(&b, `<rect x="%g" y="%.1f" width="%g" height="%.1f" fill="#2a7" opacity="0.13"/>`,
-			pad, y(m.refHi), chartW-2*pad, y(m.refLo)-y(m.refHi))
+			pad, y(refHi), chartW-2*pad, y(refLo)-y(refHi))
 	}
 	var line strings.Builder
 	for _, p := range pts {

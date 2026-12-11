@@ -40,31 +40,44 @@ type Record struct {
 	Platelet       *float64 `json:"platelet"`         // 血小板数 PLT 10^4/µL
 }
 
-// fieldLabels maps a Record field to the label the site prints for it.
-// The full-width space in some labels is part of the site's markup.
-var fieldLabels = []struct {
+type fieldLabel struct {
 	label string
 	set   func(*Record, *float64)
-}{
-	{"血圧（最高）", func(r *Record, v *float64) { r.PressureMax = v }},
-	{"血圧（最低）", func(r *Record, v *float64) { r.PressureMin = v }},
-	{"脈拍", func(r *Record, v *float64) { r.Pulse = v }},
-	{"ALT（GPT）", func(r *Record, v *float64) { r.ALT = v }},
-	{"γ-GTP", func(r *Record, v *float64) { r.GammaGTP = v }},
-	{"総蛋白　TP", func(r *Record, v *float64) { r.TotalProtein = v }},
-	{"アルブミン　ALB", func(r *Record, v *float64) { r.Albumin = v }},
-	{"アルブミン対グロブリン比　A/G", func(r *Record, v *float64) { r.AGRatio = v }},
-	{"コレステロール　CHOL", func(r *Record, v *float64) { r.Cholesterol = v }},
-	{"グリコアルブミン　GA", func(r *Record, v *float64) { r.Glycoalbumin = v }},
-	{"赤血球数　RBC", func(r *Record, v *float64) { r.RedBloodCell = v }},
-	{"ヘモグロビン量　Hb", func(r *Record, v *float64) { r.Hemoglobin = v }},
-	{"ヘマトクリット値　Ht", func(r *Record, v *float64) { r.Hematocrit = v }},
-	{"平均赤血球容積　MCV", func(r *Record, v *float64) { r.MCV = v }},
-	{"平均赤血球ヘモグロビン量　MCH", func(r *Record, v *float64) { r.MCH = v }},
-	{"平均赤血球ヘモグロビン濃度　MCHC", func(r *Record, v *float64) { r.MCHC = v }},
-	{"白血球数　WBC", func(r *Record, v *float64) { r.WhiteBloodCell = v }},
-	{"血小板数　PLT", func(r *Record, v *float64) { r.Platelet = v }},
+	re    *regexp.Regexp
 }
+
+// fieldLabels maps a Record field to the label the site prints for it.
+// The full-width space in some labels is part of the site's markup.
+var fieldLabels = func() []fieldLabel {
+	labels := []fieldLabel{
+		{"血圧（最高）", func(r *Record, v *float64) { r.PressureMax = v }, nil},
+		{"血圧（最低）", func(r *Record, v *float64) { r.PressureMin = v }, nil},
+		{"脈拍", func(r *Record, v *float64) { r.Pulse = v }, nil},
+		{"ALT（GPT）", func(r *Record, v *float64) { r.ALT = v }, nil},
+		{"γ-GTP", func(r *Record, v *float64) { r.GammaGTP = v }, nil},
+		{"総蛋白　TP", func(r *Record, v *float64) { r.TotalProtein = v }, nil},
+		{"アルブミン　ALB", func(r *Record, v *float64) { r.Albumin = v }, nil},
+		{"アルブミン対グロブリン比　A/G", func(r *Record, v *float64) { r.AGRatio = v }, nil},
+		{"コレステロール　CHOL", func(r *Record, v *float64) { r.Cholesterol = v }, nil},
+		{"グリコアルブミン　GA", func(r *Record, v *float64) { r.Glycoalbumin = v }, nil},
+		{"赤血球数　RBC", func(r *Record, v *float64) { r.RedBloodCell = v }, nil},
+		{"ヘモグロビン量　Hb", func(r *Record, v *float64) { r.Hemoglobin = v }, nil},
+		{"ヘマトクリット値　Ht", func(r *Record, v *float64) { r.Hematocrit = v }, nil},
+		{"平均赤血球容積　MCV", func(r *Record, v *float64) { r.MCV = v }, nil},
+		{"平均赤血球ヘモグロビン量　MCH", func(r *Record, v *float64) { r.MCH = v }, nil},
+		{"平均赤血球ヘモグロビン濃度　MCHC", func(r *Record, v *float64) { r.MCHC = v }, nil},
+		{"白血球数　WBC", func(r *Record, v *float64) { r.WhiteBloodCell = v }, nil},
+		{"血小板数　PLT", func(r *Record, v *float64) { r.Platelet = v }, nil},
+	}
+	for i := range labels {
+		// The label must not be preceded by ・ : the section heading
+		// 「血圧・脈拍」 would otherwise match the 脈拍 row and return
+		// the blood-pressure values instead.
+		labels[i].re = regexp.MustCompile(`(?s)(?:^|[^・])` +
+			regexp.QuoteMeta(labels[i].label) + `(.*?)mod-result-table__toggle-btn`)
+	}
+	return labels
+}()
 
 var (
 	dataLabelRe = regexp.MustCompile(`<input id="dataLabel\d" type="hidden" value="([^"]*)" />`)
@@ -91,7 +104,7 @@ func ParseRecordPage(page string) []Record {
 	}
 
 	for _, field := range fieldLabels {
-		values := extractFieldValues(page, field.label)
+		values := extractFieldValues(page, field.re)
 		for i := range records {
 			if i < len(values) {
 				field.set(&records[i], parseValue(values[i]))
@@ -111,13 +124,7 @@ func ParseRecordPage(page string) []Record {
 // extractFieldValues returns the per-donation values listed under one
 // label. Each result row ends at its toggle button; the values for the
 // (up to) three donations are the <li> items before it.
-//
-// The label must not be preceded by ・ : the section heading
-// 「血圧・脈拍」 would otherwise match the 脈拍 row and return the
-// blood-pressure values instead.
-func extractFieldValues(page, label string) []string {
-	re := regexp.MustCompile(`(?s)(?:^|[^・])` + regexp.QuoteMeta(label) +
-		`(.*?)mod-result-table__toggle-btn`)
+func extractFieldValues(page string, re *regexp.Regexp) []string {
 	m := re.FindStringSubmatch(page)
 	if m == nil {
 		return nil

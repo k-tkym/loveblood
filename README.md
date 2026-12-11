@@ -56,7 +56,10 @@ func main() {
 		log.Fatal(err)
 	}
 	for _, r := range records {
-		fmt.Printf("%s ALT=%v Hb=%v\n", r.Date, *r.ALT, *r.Hemoglobin)
+		// 未測定の項目は nil なので、参照前にチェックする
+		if r.ALT != nil && r.Hemoglobin != nil {
+			fmt.Printf("%s ALT=%v Hb=%v\n", r.Date, *r.ALT, *r.Hemoglobin)
+		}
 	}
 }
 ```
@@ -86,6 +89,8 @@ HTMLファイルとして出す。JavaScriptなし・外部リソースなしの
 自己完結ファイルなので、ブラウザで開くだけでよい。
 過去に書き出したCSVから描く場合はログイン不要で
 `-input kenketsu.csv -format html`。
+基準値の帯は男性基準がデフォルトで、赤血球数・ヘモグロビン量・
+ヘマトクリット値については `-sex female` で女性基準に切り替えられる。
 
 出力例（CSV）:
 
