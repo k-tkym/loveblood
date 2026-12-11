@@ -15,7 +15,7 @@ func TestWriteHTML(t *testing.T) {
 		{Date: "2025/2/10", ALT: f(60), PressureMax: f(140)},
 	}
 	var b strings.Builder
-	if err := writeHTML(&b, records); err != nil {
+	if err := writeHTML(&b, records, "male"); err != nil {
 		t.Fatal(err)
 	}
 	out := b.String()
@@ -39,10 +39,9 @@ func TestReadCSVRoundTrip(t *testing.T) {
 		{Date: "2025/2/10", ALT: f(60)},
 	}
 	var b strings.Builder
-	// writeCSV writes to stdout; exercise readCSV on equivalent text.
-	b.WriteString("date,pressure_max,pressure_min,pulse,alt,gamma_gtp,total_protein,albumin,ag_ratio,cholesterol,glycoalbumin,red_blood_cell,hemoglobin,hematocrit,mcv,mch,mchc,white_blood_cell,platelet\n")
-	b.WriteString("2025/1/10,,,70,20.5,,,,,,,,,,,,,,\n")
-	b.WriteString("2025/2/10,,,,60,,,,,,,,,,,,,,\n")
+	if err := writeCSV(&b, records); err != nil {
+		t.Fatal(err)
+	}
 	got, err := readCSV(strings.NewReader(b.String()))
 	if err != nil {
 		t.Fatal(err)

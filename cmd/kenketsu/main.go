@@ -27,7 +27,23 @@ import (
 func main() {
 	format := flag.String("format", "csv", "output format: csv, json or html")
 	input := flag.String("input", "", "read records from this CSV file instead of logging in")
+	sex := flag.String("sex", "male", "reference ranges for -format html: male or female")
 	flag.Parse()
+
+	// Validate before any network access: a typo here should not
+	// cost a login and a full scrape.
+	switch *format {
+	case "csv", "json", "html":
+	default:
+		fmt.Fprintf(os.Stderr, "unknown format %q\n", *format)
+		os.Exit(2)
+	}
+	switch *sex {
+	case "male", "female":
+	default:
+		fmt.Fprintf(os.Stderr, "unknown sex %q (male or female)\n", *sex)
+		os.Exit(2)
+	}
 
 	if *input != "" {
 		f, err := os.Open(*input)
@@ -39,7 +55,7 @@ func main() {
 		if err != nil {
 			fatal(err)
 		}
-		output(*format, records)
+		output(*format, *sex, records)
 		return
 	}
 
@@ -63,10 +79,10 @@ func main() {
 	if err != nil {
 		fatal(err)
 	}
-	output(*format, records)
+	output(*format, *sex, records)
 }
 
-func output(format string, records []loveblood.Record) {
+func output(format, sex string, records []loveblood.Record) {
 	switch format {
 	case "json":
 		enc := json.NewEncoder(os.Stdout)
@@ -75,14 +91,13 @@ func output(format string, records []loveblood.Record) {
 			fatal(err)
 		}
 	case "csv":
-		writeCSV(records)
-	case "html":
-		if err := writeHTML(os.Stdout, records); err != nil {
+		if err := writeCSV(os.Stdout, records); err != nil {
 			fatal(err)
 		}
-	default:
-		fmt.Fprintf(os.Stderr, "unknown format %q\n", format)
-		os.Exit(2)
+	case "html":
+		if err := writeHTML(os.Stdout, records, sex); err != nil {
+			fatal(err)
+		}
 	}
 }
 
@@ -91,18 +106,19 @@ func fatal(err error) {
 	os.Exit(1)
 }
 
-func writeCSV(records []loveblood.Record) {
-	w := csv.NewWriter(os.Stdout)
-	defer w.Flush()
-	w.Write([]string{
+func writeCSV(out io.Writer, records []loveblood.Record) error {
+	w := csv.NewWriter(out)
+	if err := w.Write([]string{
 		"date", "pressure_max", "pressure_min", "pulse",
 		"alt", "gamma_gtp", "total_protein", "albumin", "ag_ratio",
 		"cholesterol", "glycoalbumin",
 		"red_blood_cell", "hemoglobin", "hematocrit", "mcv", "mch",
 		"mchc", "white_blood_cell", "platelet",
-	})
+	}); err != nil {
+		return err
+	}
 	for _, r := range records {
-		w.Write([]string{
+		if err := w.Write([]string{
 			r.Date,
 			num(r.PressureMax), num(r.PressureMin), num(r.Pulse),
 			num(r.ALT), num(r.GammaGTP), num(r.TotalProtein),
@@ -111,8 +127,12 @@ func writeCSV(records []loveblood.Record) {
 			num(r.RedBloodCell), num(r.Hemoglobin), num(r.Hematocrit),
 			num(r.MCV), num(r.MCH), num(r.MCHC),
 			num(r.WhiteBloodCell), num(r.Platelet),
-		})
+		}); err != nil {
+			return err
+		}
 	}
+	w.Flush()
+	return w.Error()
 }
 
 // readCSV parses the CSV format writeCSV produces, keyed by header name.
