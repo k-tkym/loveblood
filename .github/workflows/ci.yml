@@ -16,8 +16,8 @@ jobs:
         # go.mod の最低バージョンと最新安定版の両方で確認する
         go-version: ["1.25", "stable"]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version: ${{ matrix.go-version }}
           cache: false # 依存ゼロでgo.sumがないため
