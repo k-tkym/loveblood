@@ -1,5 +1,7 @@
 # loveblood
 
+[![CI](https://github.com/k-tkym/loveblood/actions/workflows/ci.yml/badge.svg)](https://github.com/k-tkym/loveblood/actions/workflows/ci.yml)
+
 日本赤十字社 献血Web会員サービス「ラブラッド」(https://www.kenketsu.jp/)
 の非公式Goクライアント。献血記録（血圧・脈拍、生化学検査7項目、
 血球計数検査8項目）の**全履歴**を一度に取得する。
@@ -8,6 +10,8 @@
 という元記事（PHP版
 https://qiita.com/rana_kualu/items/38df213f5e30326a81a8 ）への
 オマージュとして、3回分ずつ遡って全件を集めるGo版を書いた。
+
+![-format html の出力例（ダミーデータ）](docs/chart.png)
 
 ## 特徴
 
