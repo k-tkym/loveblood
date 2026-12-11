@@ -85,14 +85,16 @@ func TestParseRecordPage(t *testing.T) {
 
 func TestResolveAction(t *testing.T) {
 	c := NewClient()
-	cases := map[string]string{
-		"/Login": "https://www.kenketsu.jp/Login",
-		"https//www.kenketsu.jp/RecordLogin?refURL=x": "https://www.kenketsu.jp/RecordLogin?refURL=x",
-		"https://www.kenketsu.jp/RecordLogin":         "https://www.kenketsu.jp/RecordLogin",
+	cases := []struct{ name, in, want string }{
+		{"relative", "/Login", "https://www.kenketsu.jp/Login"},
+		{"broken scheme", "https//www.kenketsu.jp/RecordLogin?refURL=x", "https://www.kenketsu.jp/RecordLogin?refURL=x"},
+		{"absolute", "https://www.kenketsu.jp/RecordLogin", "https://www.kenketsu.jp/RecordLogin"},
 	}
-	for in, want := range cases {
-		if got := c.resolveAction(in); got != want {
-			t.Errorf("resolveAction(%q) = %q, want %q", in, got, want)
-		}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := c.resolveAction(tc.in); got != tc.want {
+				t.Errorf("resolveAction(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
 	}
 }
