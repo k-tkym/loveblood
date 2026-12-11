@@ -212,7 +212,7 @@ func TestRunRecordsFailure(t *testing.T) {
 	}
 }
 
-func TestMain(t *testing.T) {
+func TestMainEntry(t *testing.T) {
 	path := writeTempCSV(t, sampleCSV)
 	oldArgs, oldExit := os.Args, exitFunc
 	defer func() { os.Args, exitFunc = oldArgs, oldExit }()
